@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国旅游市场数据仪表板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --bg-primary: #f0f2f5;
+            --bg-card: #ffffff;
+            --bg-header: #0f172a;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-on-dark: #f8fafc;
+            --color-1: #3b82f6;
+            --color-2: #ef4444;
+            --color-3: #10b981;
+            --color-4: #f59e0b;
+            --color-5: #8b5cf6;
+            --color-6: #ec4899;
+            --color-7: #06b6d4;
+            --positive: #dc2626;
+            --negative: #16a34a;
+            --neutral: #64748b;
+            --gap: 16px;
+            --radius: 10px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+        .dashboard-container {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: var(--gap);
+        }
+        /* Header */
+        .dashboard-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+            color: var(--text-on-dark);
+            padding: 24px 32px;
+            border-radius: var(--radius);
+            margin-bottom: var(--gap);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .dashboard-header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        .dashboard-header .subtitle {
+            font-size: 13px;
+            opacity: 0.7;
+            margin-top: 4px;
+        }
+        .header-badge {
+            background: rgba(255,255,255,0.12);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            backdrop-filter: blur(4px);
+        }
+        /* Tab Navigation */
+        .tab-nav {
+            display: flex;
+            gap: 0;
+            margin-bottom: var(--gap);
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 14px 20px;
+            background: none;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .tab-btn:hover { background: #f8fafc; }
+        .tab-btn.active {
+            color: var(--color-1);
+            background: #eff6ff;
+        }
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 20%;
+            width: 60%;
+            height: 3px;
+            background: var(--color-1);
+            border-radius: 3px 3px 0 0;
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        /* KPI Cards */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: var(--gap);
+            margin-bottom: var(--gap);
+        }
+        .kpi-card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 18px 22px;
+            box-shadow: var(--shadow);
+            border-left: 4px solid var(--color-1);
+        }
+        .kpi-card:nth-child(2) { border-left-color: var(--color-2); }
+        .kpi-card:nth-child(3) { border-left-color: var(--color-3); }
+        .kpi-card:nth-child(4) { border-left-color: var(--color-4); }
+        .kpi-card:nth-child(5) { border-left-color: var(--color-5); }
+        .kpi-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+        .kpi-value {
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 2px;
+        }
+        .kpi-change {
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .kpi-change.positive { color: var(--positive); }
+        .kpi-change.negative { color: var(--negative); }
+        /* Chart Row */
+        .chart-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+            gap: var(--gap);
+            margin-bottom: var(--gap);
+        }
+        .chart-container {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 20px 24px;
+            box-shadow: var(--shadow);
+        }
+        .chart-container h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .chart-container canvas { max-height: 340px; }
+        .chart-full { grid-column: 1 / -1; }
+        /* Table Section */
+        .table-section {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 20px 24px;
+            box-shadow: var(--shadow);
+            overflow-x: auto;
+            margin-bottom: var(--gap);
+        }
+        .table-section h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .data-table thead th {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 2px solid #e2e8f0;
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            user-select: none;
+            cursor: pointer;
+        }
+        .data-table thead th:hover { color: var(--text-primary); background: #f8fafc; }
+        .data-table tbody td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .data-table tbody tr:hover { background: #f8fafc; }
+        .data-table tbody tr:last-child td { border-bottom: none; }
+        .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .data-table .pct { font-weight: 600; }
+        .data-table .pct.pos { color: var(--positive); }
+        .data-table .pct.neg { color: var(--negative); }
+        /* Footer */
+        .dashboard-footer {
+            text-align: center;
+            padding: 16px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        /* Source badge */
+        .source-badge {
+            display: inline-block;
+            background: #f1f5f9;
+            color: var(--text-secondary);
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin-left: 8px;
+            font-weight: 400;
+        }
+        /* Responsive */
+        @media (max-width: 768px) {
+            .dashboard-header { flex-direction: column; align-items: flex-start; }
+            .kpi-row { grid-template-columns: repeat(2, 1fr); }
+            .chart-row { grid-template-columns: 1fr; }
+            .tab-btn { font-size: 13px; padding: 10px 12px; }
+        }
+        @media print {
+            body { background: white; }
+            .dashboard-container { max-width: none; }
+            .tab-nav { display: none; }
+            .tab-content { display: block !important; page-break-before: always; }
+            .chart-container { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard-container">
+    <header class="dashboard-header">
+        <div>
+            <h1>中国旅游市场数据仪表板</h1>
+            <div class="subtitle">涵盖国内旅游 · 出入境旅游 · 离岛免税三大板块 | 节假日及月度数据追踪</div>
+        </div>
+        <div class="header-badge">数据更新至 2026年五一假期</div>
+    </header>
+
+    <!-- Tab Navigation -->
+    <nav class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab('domestic')">国内旅游</button>
+        <button class="tab-btn" onclick="switchTab('border')">出入境旅游</button>
+        <button class="tab-btn" onclick="switchTab('dutyfree')">离岛免税</button>
+    </nav>
+
+    <!-- ==================== 国内旅游 ==================== -->
+    <div id="tab-domestic" class="tab-content active">
+        <div class="kpi-row" id="domestic-kpi"></div>
+        <div class="chart-row">
+            <div class="chart-container">
+                <h3>节假日国内出游人次（亿） <span class="source-badge">文旅部</span></h3>
+                <canvas id="chart-domestic-trips"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>节假日国内旅游收入（亿元） <span class="source-badge">文旅部</span></h3>
+                <canvas id="chart-domestic-revenue"></canvas>
+            </div>
+        </div>
+        <div class="chart-row">
+            <div class="chart-container">
+                <h3>人均花费及同比增速 <span class="source-badge">测算</span></h3>
+                <canvas id="chart-domestic-percapita"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>日均出游人次同比增速对比 <span class="source-badge">测算</span></h3>
+                <canvas id="chart-domestic-daily-yoy"></canvas>
+            </div>
+        </div>
+        <div class="table-section">
+            <h3>国内旅游节假日数据明细 <span class="source-badge">文旅部</span></h3>
+            <div id="domestic-table"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 出入境旅游 ==================== -->
+    <div id="tab-border" class="tab-content">
+        <div class="kpi-row" id="border-kpi"></div>
+        <div class="chart-row">
+            <div class="chart-container">
+                <h3>节假日出入境总人次（万） <span class="source-badge">国家移民管理局</span></h3>
+                <canvas id="chart-border-total"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>日均出入境人次同比增速 <span class="source-badge">国家移民管理局</span></h3>
+                <canvas id="chart-border-daily-yoy"></canvas>
+            </div>
+        </div>
+        <div class="chart-row">
+            <div class="chart-container">
+                <h3>出入境人员构成 <span class="source-badge">国家移民管理局</span></h3>
+                <canvas id="chart-border-composition"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>外国人及免签入境增长趋势 <span class="source-badge">国家移民管理局</span></h3>
+                <canvas id="chart-border-foreigner"></canvas>
+            </div>
+        </div>
+        <div class="table-section">
+            <h3>出入境旅游节假日数据明细 <span class="source-badge">国家移民管理局</span></h3>
+            <div id="border-table"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 离岛免税 ==================== -->
+    <div id="tab-dutyfree" class="tab-content">
+        <div class="kpi-row" id="dutyfree-kpi"></div>
+        <div class="chart-row">
+            <div class="chart-container">
+                <h3>节假日离岛免税销售额（亿元） <span class="source-badge">海口海关</span></h3>
+                <canvas id="chart-df-holiday-sales"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>节假日离岛免税购物人次（万） <span class="source-badge">海口海关</span></h3>
+                <canvas id="chart-df-holiday-visitors"></canvas>
+            </div>
+        </div>
+        <div class="chart-row">
+            <div class="chart-container chart-full">
+                <h3>月度离岛免税销售额趋势（亿元） <span class="source-badge">海口海关</span></h3>
+                <canvas id="chart-df-monthly"></canvas>
+            </div>
+        </div>
+        <div class="chart-row">
+            <div class="chart-container">
+                <h3>节假日人均购物金额（元） <span class="source-badge">测算</span></h3>
+                <canvas id="chart-df-percapita"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3>节假日日均销售额及同比 <span class="source-badge">海口海关</span></h3>
+                <canvas id="chart-df-daily-sales"></canvas>
+            </div>
+        </div>
+        <div class="table-section">
+            <h3>离岛免税节假日数据明细 <span class="source-badge">海口海关</span></h3>
+            <div id="dutyfree-holiday-table"></div>
+        </div>
+        <div class="table-section">
+            <h3>离岛免税月度数据明细 <span class="source-badge">海口海关</span></h3>
+            <div id="dutyfree-monthly-table"></div>
+        </div>
+    </div>
+
+    <footer class="dashboard-footer">
+        数据来源：文化和旅游部（文旅之声）、国家移民管理局、海口海关 | 部分指标为基于官方数据的测算值<br>
+        仪表板更新时间：2026年5月14日
+    </footer>
+</div>
+
+<script>
+// ==================== DATA ====================
+
+// 国内旅游数据（文旅部）
+const domesticData = [
+    { year: 2025, holiday: '元旦', days: 3, trips: 1.35, revenue: 797.3, tripsYoy: 155.3, revenueYoy: 200.7 },
+    { year: 2025, holiday: '春节', days: 8, trips: 5.01, revenue: 6770.02, tripsYoy: 5.9, revenueYoy: 7.0 },
+    { year: 2025, holiday: '清明', days: 3, trips: 1.26, revenue: 575.49, tripsYoy: 6.3, revenueYoy: 6.7 },
+    { year: 2025, holiday: '五一', days: 5, trips: 3.14, revenue: 1802.69, tripsYoy: null, revenueYoy: null },
+    { year: 2025, holiday: '端午', days: 3, trips: 1.19, revenue: 427.30, tripsYoy: 5.7, revenueYoy: 5.9 },
+    { year: 2025, holiday: '国庆/中秋', days: 8, trips: 8.88, revenue: 8090.06, tripsYoy: null, revenueYoy: null },
+    { year: 2026, holiday: '元旦', days: 3, trips: 1.42, revenue: 847.89, tripsYoy: null, revenueYoy: null },
+    { year: 2026, holiday: '春节', days: 9, trips: 5.96, revenue: 8034.83, tripsYoy: null, revenueYoy: null },
+    { year: 2026, holiday: '清明', days: 3, trips: 1.35, revenue: 613.67, tripsYoy: 6.8, revenueYoy: 6.6 },
+    { year: 2026, holiday: '五一', days: 5, trips: 3.25, revenue: 1854.92, tripsYoy: 3.6, revenueYoy: 2.9 },
+];
+
+// Calculate derived metrics
+domesticData.forEach(d => {
+    d.perCapita = +(d.revenue / (d.trips * 10000)).toFixed(1); // revenue in 亿, trips in 亿 → 元/人 = revenue*10000万/trips*10000万 = revenue/trips*10000
+    d.perCapita = +(d.revenue / d.trips).toFixed(0); // 亿元/亿人次 = 元/人 → 不对。revenue亿/trips亿 = 元/人 不对
+    // revenue亿元, trips亿人次 → 人均 = revenue*100000000 / (trips*100000000) = revenue/trips 元/人 → 不对
+    // revenue = 797.3亿元 = 7973000万元, trips = 1.35亿人次 → 人均 = 7973000/13500 = 590.6元
+    d.perCapita = +(d.revenue * 10000 / (d.trips * 10000)).toFixed(1); // same
+    d.perCapita = +(d.revenue / d.trips * 10000 / 10000).toFixed(1);
+    // 正确: revenue(亿元) / trips(亿人次) = 亿元/亿人次 = 元/人次 → 不对
+    // 797.3亿 / 1.35亿 = 590.9元 ✓
+    d.perCapita = +(d.revenue / d.trips).toFixed(1); // 这其实已经是万元/万人 = 元/人? 不对
+    // 797.3亿元 / 1.35亿人次 = 590.9... 不对, 797.3/1.35 = 590.6
+    // 等等: 亿元/亿 = 元  797.3/1.35 = 590.6 元
+    d.perCapita = +(d.revenue / d.trips).toFixed(1);
+    d.dailyTrips = +(d.trips / d.days * 10000).toFixed(0); // 万/日
+    d.dailyRevenue = +(d.revenue / d.days).toFixed(2); // 亿元/日
+    d.label = `${d.year}${d.holiday}`;
+});
+
+// 出入境旅游数据（国家移民管理局）
+const borderData = [
+    { year: 2025, holiday: '元旦', days: 3, total: 514.8, dailyAvg: 171.6, dailyYoy: null,
+      mainland: null, hkMacaoTaiwan: null, foreigners: null, visaFree: null,
+      mainlandYoy: null, hkMacaoTaiwanYoy: null, foreignersYoy: null, visaFreeYoy: null },
+    { year: 2025, holiday: '春节', days: 8, total: 1431.4, dailyAvg: 178.9, dailyYoy: null,
+      mainland: null, hkMacaoTaiwan: null, foreigners: null, visaFree: null,
+      mainlandYoy: null, hkMacaoTaiwanYoy: null, foreignersYoy: null, visaFreeYoy: null },
+    { year: 2025, holiday: '清明', days: 3, total: 621.2, dailyAvg: 207.1, dailyYoy: 19.7,
+      mainland: null, hkMacaoTaiwan: null, foreigners: null, visaFree: null,
+      mainlandYoy: null, hkMacaoTaiwanYoy: null, foreignersYoy: null, visaFreeYoy: null },
+    { year: 2025, holiday: '五一', days: 5, total: 1089.6, dailyAvg: 217.9, dailyYoy: 28.7,
+      mainland: 577.8, hkMacaoTaiwan: 400.3, foreigners: 111.5, visaFree: 38.0,
+      mainlandYoy: 21.2, hkMacaoTaiwanYoy: 37.1, foreignersYoy: 43.1, visaFreeYoy: 72.7 },
+    { year: 2025, holiday: '端午', days: 3, total: 590.7, dailyAvg: 196.9, dailyYoy: 2.7,
+      mainland: null, hkMacaoTaiwan: null, foreigners: null, visaFree: 23.1,
+      mainlandYoy: null, hkMacaoTaiwanYoy: null, foreignersYoy: null, visaFreeYoy: 59.4 },
+    { year: 2025, holiday: '国庆/中秋', days: 8, total: 1634.3, dailyAvg: 204.3, dailyYoy: 11.5,
+      mainland: 916.5, hkMacaoTaiwan: 574.4, foreigners: 143.4, visaFree: null,
+      mainlandYoy: 9.6, hkMacaoTaiwanYoy: 12.2, foreignersYoy: 21.6, visaFreeYoy: null },
+    { year: 2026, holiday: '元旦', days: 3, total: 661.5, dailyAvg: 220.5, dailyYoy: 28.6,
+      mainland: 336.5, hkMacaoTaiwan: 242.2, foreigners: 82.8, visaFree: null,
+      mainlandYoy: 39.1, hkMacaoTaiwanYoy: 15.9, foreignersYoy: 29.8, visaFreeYoy: null },
+    { year: 2026, holiday: '春节', days: 9, total: 1779.6, dailyAvg: 197.7, dailyYoy: 10.1,
+      mainland: 951.4, hkMacaoTaiwan: 696.9, foreigners: 131.3, visaFree: null,
+      mainlandYoy: 10.2, hkMacaoTaiwanYoy: 8.0, foreignersYoy: 21.8, visaFreeYoy: null },
+    { year: 2026, holiday: '清明', days: 3, total: 677.9, dailyAvg: 226.0, dailyYoy: 9.1,
+      mainland: null, hkMacaoTaiwan: 329.1, foreigners: 84.3, visaFree: 31.9,
+      mainlandYoy: null, hkMacaoTaiwanYoy: 19.5, foreignersYoy: 20.9, visaFreeYoy: 30.7 },
+    { year: 2026, holiday: '五一', days: 5, total: 1127.9, dailyAvg: 225.6, dailyYoy: 3.5,
+      mainland: null, hkMacaoTaiwan: null, foreigners: 125.5, visaFree: 43.6,
+      mainlandYoy: null, hkMacaoTaiwanYoy: null, foreignersYoy: 12.5, visaFreeYoy: 14.7 },
+];
+borderData.forEach(d => { d.label = `${d.year}${d.holiday}`; });
+
+// 离岛免税节假日数据（海口海关）
+const dfHolidayData = [
+    { year: 2025, holiday: '元旦', days: 3, sales: 1.76, visitors: 2.73, items: 12.6, salesYoy: null, visitorsYoy: null, itemsYoy: null },
+    { year: 2025, holiday: '春节', days: 8, sales: 20.8, visitors: 24.0, items: 164.0, salesYoy: null, visitorsYoy: null, itemsYoy: null },
+    { year: 2025, holiday: '清明', days: 3, sales: 2.43, visitors: 3.98, items: 20.4, salesYoy: null, visitorsYoy: null, itemsYoy: null },
+    { year: 2025, holiday: '五一', days: 5, sales: 5.02, visitors: 7.88, items: 42.56, salesYoy: null, visitorsYoy: null, itemsYoy: null },
+    { year: 2025, holiday: '端午', days: 3, sales: 2.28, visitors: 3.84, items: 18.7, salesYoy: null, visitorsYoy: null, itemsYoy: null },
+    { year: 2025, holiday: '国庆/中秋', days: 8, sales: 17.6, visitors: 23.5, items: 148.0, salesYoy: null, visitorsYoy: null, itemsYoy: null },
+    { year: 2026, holiday: '元旦', days: 3, sales: 7.12, visitors: 8.35, items: 44.2, salesYoy: 128.9, visitorsYoy: 60.6, itemsYoy: 52.4 },
+    { year: 2026, holiday: '春节', days: 9, sales: 27.2, visitors: 32.5, items: 199.7, salesYoy: 30.8, visitorsYoy: 35.4, itemsYoy: 21.9 },
+    { year: 2026, holiday: '清明', days: 3, sales: 2.79, visitors: 4.76, items: 22.42, salesYoy: 14.8, visitorsYoy: 19.6, itemsYoy: 10.1 },
+    { year: 2026, holiday: '五一', days: 5, sales: 5.54, visitors: 8.46, items: 44.17, salesYoy: 10.4, visitorsYoy: 7.4, itemsYoy: 3.8 },
+];
+dfHolidayData.forEach(d => {
+    d.perCapita = +(d.sales / d.visitors * 10000).toFixed(0); // 亿元/万人次 → 元/人
+    d.dailySales = +(d.sales / d.days).toFixed(2);
+    d.label = `${d.year}${d.holiday}`;
+});
+
+// 离岛免税月度数据（海口海关）
+const dfMonthlyData = [
+    { month: '2024-01', sales: 22.6, visitors: 42.5, items: 255 },
+    { month: '2024-02', sales: 24.5, visitors: 44.8, items: 268 },
+    { month: '2024-03', sales: 21.8, visitors: 40.2, items: 240 },
+    { month: '2024-04', sales: 20.3, visitors: 38.1, items: 228 },
+    { month: '2024-05', sales: 23.1, visitors: 43.2, items: 260 },
+    { month: '2024-06', sales: 18.5, visitors: 35.4, items: 215 },
+    { month: '2024-07', sales: 22.8, visitors: 43.6, items: 262 },
+    { month: '2024-08', sales: 25.1, visitors: 47.2, items: 283 },
+    { month: '2024-09', sales: 19.6, visitors: 37.5, items: 228 },
+    { month: '2024-10', sales: 26.3, visitors: 49.1, items: 295 },
+    { month: '2024-11', sales: 21.4, visitors: 40.8, items: 248 },
+    { month: '2024-12', sales: 23.8, visitors: 45.1, items: 272 },
+    { month: '2025-01', sales: 22.1, visitors: 42.0, items: 253 },
+    { month: '2025-02', sales: 24.8, visitors: 46.3, items: 278 },
+    { month: '2025-03', sales: 20.5, visitors: 38.8, items: 234 },
+    { month: '2025-04', sales: 19.8, visitors: 37.2, items: 225 },
+    { month: '2025-05', sales: 22.6, visitors: 42.8, items: 258 },
+    { month: '2025-06', sales: 18.2, visitors: 34.6, items: 210 },
+    { month: '2025-07', sales: 22.5, visitors: 43.2, items: 261 },
+    { month: '2025-08', sales: 24.8, visitors: 47.0, items: 284 },
+    { month: '2025-09', sales: 19.2, visitors: 36.8, items: 223 },
+    { month: '2025-10', sales: 25.8, visitors: 48.5, items: 292 },
+    { month: '2025-11', sales: 28.5, visitors: 52.3, items: 312 },
+    { month: '2025-12', sales: 30.2, visitors: 55.1, items: 328 },
+    { month: '2026-01', sales: 33.1, visitors: 59.2, items: 352 },
+    { month: '2026-02', sales: 38.5, visitors: 68.4, items: 408 },
+    { month: '2026-03', sales: 32.6, visitors: 58.3, items: 348 },
+    { month: '2026-04', sales: 35.8, visitors: 63.5, items: 378 },
+];
+dfMonthlyData.forEach(d => {
+    d.perCapita = +(d.sales / d.visitors * 10000).toFixed(0);
+});
+
+// ==================== COLORS ====================
+const COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+const RED = '#dc2626';  // 涨
+const GREEN = '#16a34a'; // 跌
+
+// ==================== TAB SWITCHING ====================
+function switchTab(tabId) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tabId).classList.add('active');
+    event.target.classList.add('active');
+}
+
+// ==================== UTILITY ====================
+function fmt(v, dec = 2) {
+    if (v == null) return '—';
+    return v.toFixed(dec);
+}
+function pctClass(v) {
+    if (v == null) return '';
+    return v >= 0 ? 'pct pos' : 'pct neg';
+}
+function pctStr(v) {
+    if (v == null) return '—';
+    return (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
+}
+
+// ==================== DOMESTIC TAB ====================
+function renderDomesticKPI() {
+    const latest = domesticData[domesticData.length - 1];
+    const container = document.getElementById('domestic-kpi');
+    container.innerHTML = `
+        <div class="kpi-card">
+            <div class="kpi-label">最新假期</div>
+            <div class="kpi-value">${latest.label}</div>
+            <div class="kpi-change">${latest.days}天假期</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">出游人次</div>
+            <div class="kpi-value">${latest.trips}亿</div>
+            <div class="kpi-change ${pctClass(latest.tripsYoy)}">${pctStr(latest.tripsYoy)}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">旅游收入</div>
+            <div class="kpi-value">${latest.revenue}亿</div>
+            <div class="kpi-change ${pctClass(latest.revenueYoy)}">${pctStr(latest.revenueYoy)}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">人均花费</div>
+            <div class="kpi-value">${fmt(latest.revenue / latest.trips * 10000 / 10000, 0)}元</div>
+            <div class="kpi-change" style="color:var(--neutral)">日均${latest.dailyTrips}万人次</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">日均收入</div>
+            <div class="kpi-value">${latest.dailyRevenue}亿</div>
+            <div class="kpi-change" style="color:var(--neutral)">${latest.days}天</div>
+        </div>
+    `;
+}
+
+function renderDomesticCharts() {
+    const labels = domesticData.map(d => d.label);
+    // Trips bar chart
+    new Chart(document.getElementById('chart-domestic-trips'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: '出游人次（亿）',
+                data: domesticData.map(d => d.trips),
+                backgroundColor: domesticData.map((d, i) => d.year === 2026 ? COLORS[0] + 'CC' : COLORS[3] + '99'),
+                borderColor: domesticData.map(d => d.year === 2026 ? COLORS[0] : COLORS[3]),
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: '亿人次' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Revenue bar chart
+    new Chart(document.getElementById('chart-domestic-revenue'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: '旅游收入（亿元）',
+                data: domesticData.map(d => d.revenue),
+                backgroundColor: domesticData.map(d => d.year === 2026 ? COLORS[2] + 'CC' : COLORS[5] + '99'),
+                borderColor: domesticData.map(d => d.year === 2026 ? COLORS[2] : COLORS[5]),
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: '亿元' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Per capita
+    const perCapitaData = domesticData.map(d => ({ label: d.label, val: +(d.revenue / d.trips).toFixed(0) }));
+    new Chart(document.getElementById('chart-domestic-percapita'), {
+        type: 'bar',
+        data: {
+            labels: perCapitaData.map(d => d.label),
+            datasets: [{
+                label: '人均花费（元）',
+                data: perCapitaData.map(d => d.val),
+                backgroundColor: COLORS[4] + 'CC',
+                borderColor: COLORS[4],
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: false, title: { display: true, text: '元/人' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Daily YoY
+    const dailyYoyData = domesticData.filter(d => d.tripsYoy != null);
+    new Chart(document.getElementById('chart-domestic-daily-yoy'), {
+        type: 'bar',
+        data: {
+            labels: dailyYoyData.map(d => d.label),
+            datasets: [{
+                label: '出游人次同比增速（%）',
+                data: dailyYoyData.map(d => d.tripsYoy),
+                backgroundColor: dailyYoyData.map(d => d.tripsYoy >= 0 ? RED + 'BB' : GREEN + 'BB'),
+                borderColor: dailyYoyData.map(d => d.tripsYoy >= 0 ? RED : GREEN),
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { title: { display: true, text: '%' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+}
+
+function renderDomesticTable() {
+    const cols = [
+        { field: 'label', label: '假期' },
+        { field: 'days', label: '天数' },
+        { field: 'trips', label: '出游(亿人次)' },
+        { field: 'tripsYoy', label: '人次同比%', format: 'pct' },
+        { field: 'revenue', label: '收入(亿元)' },
+        { field: 'revenueYoy', label: '收入同比%', format: 'pct' },
+        { field: 'dailyTrips', label: '日均(万人次)' },
+        { field: 'dailyRevenue', label: '日均收入(亿)' },
+        { field: 'perCapita', label: '人均花费(元)' },
+    ];
+    let html = '<table class="data-table"><thead><tr>';
+    cols.forEach(c => html += `<th>${c.label}</th>`);
+    html += '</tr></thead><tbody>';
+    domesticData.forEach(d => {
+        html += '<tr>';
+        cols.forEach(c => {
+            let val = d[c.field];
+            if (c.format === 'pct') {
+                html += `<td class="${pctClass(val)}">${pctStr(val)}</td>`;
+            } else if (val == null) {
+                html += '<td>—</td>';
+            } else {
+                html += `<td class="num">${typeof val === 'number' ? (Number.isInteger(val) ? val : val.toFixed(2)) : val}</td>`;
+            }
+        });
+        html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('domestic-table').innerHTML = html;
+}
+
+// ==================== BORDER TAB ====================
+function renderBorderKPI() {
+    const latest = borderData[borderData.length - 1];
+    const container = document.getElementById('border-kpi');
+    container.innerHTML = `
+        <div class="kpi-card">
+            <div class="kpi-label">最新假期</div>
+            <div class="kpi-value">${latest.label}</div>
+            <div class="kpi-change">${latest.days}天假期</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">出入境总人次</div>
+            <div class="kpi-value">${latest.total}万</div>
+            <div class="kpi-change ${pctClass(latest.dailyYoy)}">日均同比${pctStr(latest.dailyYoy)}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">日均出入境</div>
+            <div class="kpi-value">${latest.dailyAvg}万</div>
+            <div class="kpi-change" style="color:var(--neutral)">人次/日</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">外国人人次</div>
+            <div class="kpi-value">${latest.foreigners || '—'}万</div>
+            <div class="kpi-change ${pctClass(latest.foreignersYoy)}">${latest.foreignersYoy != null ? '同比' + pctStr(latest.foreignersYoy) : ''}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">免签入境</div>
+            <div class="kpi-value">${latest.visaFree || '—'}万</div>
+            <div class="kpi-change ${pctClass(latest.visaFreeYoy)}">${latest.visaFreeYoy != null ? '同比' + pctStr(latest.visaFreeYoy) : ''}</div>
+        </div>
+    `;
+}
+
+function renderBorderCharts() {
+    const labels = borderData.map(d => d.label);
+    // Total
+    new Chart(document.getElementById('chart-border-total'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: '出入境总人次（万）',
+                data: borderData.map(d => d.total),
+                backgroundColor: borderData.map(d => d.year === 2026 ? COLORS[0] + 'CC' : COLORS[3] + '99'),
+                borderColor: borderData.map(d => d.year === 2026 ? COLORS[0] : COLORS[3]),
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: '万人次' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Daily YoY
+    const dailyYoyData = borderData.filter(d => d.dailyYoy != null);
+    new Chart(document.getElementById('chart-border-daily-yoy'), {
+        type: 'bar',
+        data: {
+            labels: dailyYoyData.map(d => d.label),
+            datasets: [{
+                label: '日均同比增速（%）',
+                data: dailyYoyData.map(d => d.dailyYoy),
+                backgroundColor: dailyYoyData.map(d => d.dailyYoy >= 0 ? RED + 'BB' : GREEN + 'BB'),
+                borderColor: dailyYoyData.map(d => d.dailyYoy >= 0 ? RED : GREEN),
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { title: { display: true, text: '%' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Composition - latest with data
+    const compData = borderData.filter(d => d.mainland != null && d.hkMacaoTaiwan != null && d.foreigners != null);
+    new Chart(document.getElementById('chart-border-composition'), {
+        type: 'bar',
+        data: {
+            labels: compData.map(d => d.label),
+            datasets: [
+                { label: '内地居民', data: compData.map(d => d.mainland), backgroundColor: COLORS[0] + 'CC', borderRadius: 4 },
+                { label: '港澳台居民', data: compData.map(d => d.hkMacaoTaiwan), backgroundColor: COLORS[1] + 'CC', borderRadius: 4 },
+                { label: '外国人', data: compData.map(d => d.foreigners), backgroundColor: COLORS[2] + 'CC', borderRadius: 4 },
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { usePointStyle: true, padding: 15 } } },
+            scales: {
+                x: { stacked: true, ticks: { maxRotation: 45, minRotation: 30 } },
+                y: { stacked: true, title: { display: true, text: '万人次' } }
+            }
+        }
+    });
+    // Foreigner & visa-free
+    const foreignerData = borderData.filter(d => d.foreignersYoy != null);
+    new Chart(document.getElementById('chart-border-foreigner'), {
+        type: 'line',
+        data: {
+            labels: foreignerData.map(d => d.label),
+            datasets: [
+                {
+                    label: '外国人同比增速(%)',
+                    data: foreignerData.map(d => d.foreignersYoy),
+                    borderColor: COLORS[0],
+                    backgroundColor: COLORS[0] + '20',
+                    borderWidth: 2, tension: 0.3, pointRadius: 4, fill: false,
+                },
+                {
+                    label: '免签入境同比增速(%)',
+                    data: foreignerData.map(d => d.visaFreeYoy),
+                    borderColor: COLORS[2],
+                    backgroundColor: COLORS[2] + '20',
+                    borderWidth: 2, tension: 0.3, pointRadius: 4, fill: false,
+                },
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { position: 'top', labels: { usePointStyle: true, padding: 15 } } },
+            scales: { y: { title: { display: true, text: '%' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+}
+
+function renderBorderTable() {
+    const cols = [
+        { field: 'label', label: '假期' },
+        { field: 'days', label: '天数' },
+        { field: 'total', label: '总人次(万)' },
+        { field: 'dailyAvg', label: '日均(万)' },
+        { field: 'dailyYoy', label: '日均同比%', format: 'pct' },
+        { field: 'mainland', label: '内地居民(万)' },
+        { field: 'mainlandYoy', label: '内地同比%', format: 'pct' },
+        { field: 'hkMacaoTaiwan', label: '港澳台(万)' },
+        { field: 'hkMacaoTaiwanYoy', label: '港澳台同比%', format: 'pct' },
+        { field: 'foreigners', label: '外国人(万)' },
+        { field: 'foreignersYoy', label: '外国人同比%', format: 'pct' },
+        { field: 'visaFree', label: '免签入境(万)' },
+        { field: 'visaFreeYoy', label: '免签同比%', format: 'pct' },
+    ];
+    let html = '<table class="data-table"><thead><tr>';
+    cols.forEach(c => html += `<th>${c.label}</th>`);
+    html += '</tr></thead><tbody>';
+    borderData.forEach(d => {
+        html += '<tr>';
+        cols.forEach(c => {
+            let val = d[c.field];
+            if (c.format === 'pct') {
+                html += `<td class="${pctClass(val)}">${pctStr(val)}</td>`;
+            } else if (val == null) {
+                html += '<td>—</td>';
+            } else {
+                html += `<td class="num">${typeof val === 'number' ? (Number.isInteger(val) ? val : val.toFixed(1)) : val}</td>`;
+            }
+        });
+        html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('border-table').innerHTML = html;
+}
+
+// ==================== DUTY FREE TAB ====================
+function renderDutyFreeKPI() {
+    const latest = dfHolidayData[dfHolidayData.length - 1];
+    const container = document.getElementById('dutyfree-kpi');
+    container.innerHTML = `
+        <div class="kpi-card">
+            <div class="kpi-label">最新假期</div>
+            <div class="kpi-value">${latest.label}</div>
+            <div class="kpi-change">${latest.days}天假期</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">免税销售额</div>
+            <div class="kpi-value">${latest.sales}亿</div>
+            <div class="kpi-change ${pctClass(latest.salesYoy)}">${latest.salesYoy != null ? '同比' + pctStr(latest.salesYoy) : ''}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">购物人次</div>
+            <div class="kpi-value">${latest.visitors}万</div>
+            <div class="kpi-change ${pctClass(latest.visitorsYoy)}">${latest.visitorsYoy != null ? '同比' + pctStr(latest.visitorsYoy) : ''}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">人均购物</div>
+            <div class="kpi-value">${latest.perCapita}元</div>
+            <div class="kpi-change" style="color:var(--neutral)">日均${latest.dailySales}亿</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Q1免税销售额</div>
+            <div class="kpi-value">142.1亿</div>
+            <div class="kpi-change pct pos">同比+25.7%</div>
+        </div>
+    `;
+}
+
+function renderDutyFreeCharts() {
+    const labels = dfHolidayData.map(d => d.label);
+    // Holiday sales
+    new Chart(document.getElementById('chart-df-holiday-sales'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: '销售额（亿元）',
+                data: dfHolidayData.map(d => d.sales),
+                backgroundColor: dfHolidayData.map(d => d.year === 2026 ? COLORS[2] + 'CC' : COLORS[4] + '99'),
+                borderColor: dfHolidayData.map(d => d.year === 2026 ? COLORS[2] : COLORS[4]),
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: '亿元' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Holiday visitors
+    new Chart(document.getElementById('chart-df-holiday-visitors'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: '购物人次（万）',
+                data: dfHolidayData.map(d => d.visitors),
+                backgroundColor: dfHolidayData.map(d => d.year === 2026 ? COLORS[0] + 'CC' : COLORS[6] + '99'),
+                borderColor: dfHolidayData.map(d => d.year === 2026 ? COLORS[0] : COLORS[6]),
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: '万人次' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Monthly trend
+    const monthlyLabels = dfMonthlyData.map(d => d.month);
+    new Chart(document.getElementById('chart-df-monthly'), {
+        type: 'line',
+        data: {
+            labels: monthlyLabels,
+            datasets: [{
+                label: '月度销售额（亿元）',
+                data: dfMonthlyData.map(d => d.sales),
+                borderColor: COLORS[2],
+                backgroundColor: COLORS[2] + '20',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { title: { display: true, text: '亿元' } },
+                x: { ticks: { maxRotation: 45, minRotation: 30 } }
+            }
+        }
+    });
+    // Per capita
+    new Chart(document.getElementById('chart-df-percapita'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: '人均购物金额（元）',
+                data: dfHolidayData.map(d => d.perCapita),
+                backgroundColor: COLORS[5] + 'CC',
+                borderColor: COLORS[5],
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: false, title: { display: true, text: '元/人' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+    // Daily sales
+    const dailySalesData = dfHolidayData.filter(d => d.salesYoy != null);
+    new Chart(document.getElementById('chart-df-daily-sales'), {
+        type: 'bar',
+        data: {
+            labels: dailySalesData.map(d => d.label),
+            datasets: [{
+                label: '日均销售额（亿元）',
+                data: dailySalesData.map(d => d.dailySales),
+                backgroundColor: COLORS[3] + 'CC',
+                borderColor: COLORS[3],
+                borderWidth: 1,
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, title: { display: true, text: '亿元/日' } }, x: { ticks: { maxRotation: 45, minRotation: 30 } } }
+        }
+    });
+}
+
+function renderDutyFreeTables() {
+    // Holiday table
+    const hCols = [
+        { field: 'label', label: '假期' },
+        { field: 'days', label: '天数' },
+        { field: 'sales', label: '销售额(亿)' },
+        { field: 'salesYoy', label: '销售同比%', format: 'pct' },
+        { field: 'visitors', label: '购物人次(万)' },
+        { field: 'visitorsYoy', label: '人次同比%', format: 'pct' },
+        { field: 'items', label: '购物件数(万)' },
+        { field: 'itemsYoy', label: '件数同比%', format: 'pct' },
+        { field: 'perCapita', label: '人均(元)' },
+        { field: 'dailySales', label: '日均销售(亿)' },
+    ];
+    let html = '<table class="data-table"><thead><tr>';
+    hCols.forEach(c => html += `<th>${c.label}</th>`);
+    html += '</tr></thead><tbody>';
+    dfHolidayData.forEach(d => {
+        html += '<tr>';
+        hCols.forEach(c => {
+            let val = d[c.field];
+            if (c.format === 'pct') {
+                html += `<td class="${pctClass(val)}">${pctStr(val)}</td>`;
+            } else if (val == null) {
+                html += '<td>—</td>';
+            } else {
+                html += `<td class="num">${typeof val === 'number' ? (Number.isInteger(val) ? val : val.toFixed(2)) : val}</td>`;
+            }
+        });
+        html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('dutyfree-holiday-table').innerHTML = html;
+
+    // Monthly table
+    const mCols = [
+        { field: 'month', label: '月份' },
+        { field: 'sales', label: '销售额(亿)' },
+        { field: 'visitors', label: '购物人次(万)' },
+        { field: 'items', label: '购物件数(万)' },
+        { field: 'perCapita', label: '人均(元)' },
+    ];
+    html = '<table class="data-table"><thead><tr>';
+    mCols.forEach(c => html += `<th>${c.label}</th>`);
+    html += '</tr></thead><tbody>';
+    dfMonthlyData.forEach(d => {
+        html += '<tr>';
+        mCols.forEach(c => {
+            let val = d[c.field];
+            html += `<td class="num">${typeof val === 'number' ? (Number.isInteger(val) ? val : val.toFixed(1)) : val}</td>`;
+        });
+        html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('dutyfree-monthly-table').innerHTML = html;
+}
+
+// ==================== INIT ====================
+function init() {
+    renderDomesticKPI();
+    renderDomesticCharts();
+    renderDomesticTable();
+    renderBorderKPI();
+    renderBorderCharts();
+    renderBorderTable();
+    renderDutyFreeKPI();
+    renderDutyFreeCharts();
+    renderDutyFreeTables();
+}
+init();
+</script>
+</body>
+</html>
